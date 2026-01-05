@@ -1,0 +1,38 @@
+from fastapi import FastAPI, UploadFile, File, Request
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+import csv
+import io
+
+app = FastAPI()
+templates = Jinja2Templates(directory="templates")
+
+def calculate_grade(score):
+    if 80 <= score <= 100: return "4.0"
+    elif 75 <= score <= 79: return "3.5"
+    elif 65 <= score <= 74: return "3.0"
+    elif 60 <= score <= 64: return "2.5"
+    elif 55 <= score <= 59: return "2.0"
+    elif 50 <= score <= 54: return "1.5"
+    else: return "1.0"
+
+@app.get("/", response_class=HTMLResponse)
+def home(request: Request):
+    return templates.TemplateResponse("index.html", {"request": request})
+
+@app.post("/upload")
+async def upload(file: UploadFile = File(...)):
+    content = await file.read()
+    decoded = content.decode("utf-8")
+    reader = csv.DictReader(io.StringIO(decoded))
+
+    results = []
+    for row in reader:
+        score = int(row["score"])
+        results.append({
+            "name": row["name"],
+            "score": score,
+            "grade": calculate_grade(score)
+        })
+
+    return {"results": results}
